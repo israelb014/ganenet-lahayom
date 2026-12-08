@@ -16,6 +16,11 @@ function sql(text) {
   const dir = mkdtempSync(join(tmpdir(), 'gl-sec-')); const f = join(dir, 'q.sql'); writeFileSync(f, text);
   try { return execFileSync('npx', ['wrangler', 'd1', 'execute', 'ganenet-lahayom', D1, '--yes', '--json', '--file', f], { stdio: ['ignore', 'pipe', 'pipe'] }).toString(); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+/** A single SELECT → rows. */
+function rows(text) {
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'ganenet-lahayom', D1, '--yes', '--json', '--command', text], { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  return JSON.parse(out.slice(out.indexOf('[')))[0].results;
+}
 class Client {
   constructor() { this.cookie = ''; }
   async req(method, path, body, headers = {}) {
@@ -75,11 +80,11 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
   for (const [m, p, b] of [['GET', '/api/admin/overview'], ['GET', '/api/admin/users?q=05'], ['PUT', '/api/admin/settings', { maintenance: true }], ['POST', `/api/admin/profile/${id0}/approve`, {}], ['POST', `/api/admin/user/${id0}`, { action: 'delete' }], ['POST', '/api/admin/lists', { type: 'town', op: 'add', name: 'פריצה' }]]) ok((await A.req(m, p, b)).status === 403, `logged-in non-admin ${m} ${p} → 403`);
 
   console.log('\n3. Editing somebody else\'s profile');
-  const before = sql(`SELECT u.first_name, u.last_name, u.phone, p.week, p.about, p.status FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ${id0}`);
+  const before = JSON.stringify(rows(`SELECT u.first_name, u.last_name, u.phone, p.week, p.about, p.status FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ${id0}`));
   for (const [m, p, b] of [['PUT', '/api/me/profile', { user_id: id0, role_id: 1, years: 1, quals: 0, ages: 1, langs: 1, work: 1, towns: [1], about: 'נפרץ' }], ['PUT', '/api/me/week', { week: '------', user_id: id0 }], ['PUT', '/api/me/date', { date: day, state: 'no', user_id: id0 }], ['PUT', '/api/me/hidden', { hidden: true, user_id: id0 }], ['PUT', '/api/me/tomorrow', { on: true }]]) ok((await A.req(m, p, b)).status === 403, `seeker ${m} ${p} → 403`);
   for (const p of [`/api/profile/${id0}`, `/api/me/${id0}`, `/api/me/profile/${id0}`]) ok([404, 405].includes((await A.put(p, { about: 'נפרץ' })).status), `PUT ${p} → not allowed`);
   await A.put('/api/me/account', { id: id0, user_id: id0, first_name: 'נפרץ', last_name: 'נפרץ', phone: aPhone });
-  ok(sql(`SELECT u.first_name, u.last_name, u.phone, p.week, p.about, p.status FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ${id0}`).replace(/"duration":[\d.]+|"served_by[^,]+,|"timings[^}]+}/g, '') === before.replace(/"duration":[\d.]+|"served_by[^,]+,|"timings[^}]+}/g, ''), 'the other profile is unchanged in the database');
+  ok(JSON.stringify(rows(`SELECT u.first_name, u.last_name, u.phone, p.week, p.about, p.status FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ${id0}`)) === before && before.includes('0599000'), 'the other profile is unchanged in the database');
   ok((await A.put('/api/me/account', { first_name: 'תוקף', last_name: 'בדיקה', phone: FIX[3], password: 'attack-pass-1' })).status === 409, 'cannot take over another phone number');
   ok((await A.put('/api/me/account', { first_name: 'תוקף', last_name: 'בדיקה', phone: rnd() })).status === 403, 'phone change without the password → 403');
 
@@ -102,7 +107,7 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
   ok(!leaked, 'retrying the refused one (both channels) never returns the number');
   await A.post('/api/logout'); await A.post('/api/login', { phone: aPhone, password: 'attack-pass-1' });
   ok((await A.post(`/api/profile/${refusedId}/reveal`, { channel: 'wa' })).status === 429, 'a new session does not reset the cap');
-  ok(JSON.parse(sql(`SELECT COUNT(*) AS n FROM reveals WHERE seeker_id = ${ra.data.user.id}`))[0].results[0].n === 15, 'exactly 15 exposures are recorded');
+  ok(rows(`SELECT COUNT(*) AS n FROM reveals WHERE seeker_id = ${ra.data.user.id}`)[0].n === 15, 'exactly 15 exposures are recorded');
 
   console.log('\n6. Code injection in text fields');
   const T = new Client(); const tPhone = rnd();
@@ -145,9 +150,10 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
   ok(lk.status === 429 && lk.data.error === 'locked', 'while locked even the right password is refused');
   st = []; for (let i = 0; i < 18; i++) st.push((await new Client().post('/api/login', { phone: rnd(), password: 'whatever-1' })).status);
   ok(st.includes(429) && st.lastIndexOf(401) < st.indexOf(429), 'login attempts per address are limited (different phones do not help)', st.join(','));
-  // Cloudflare overwrites cf-connecting-ip on the live site; the local dev server passes it through, so it is only sent there
-  const spoof = { 'x-forwarded-for': '9.9.9.9', 'x-real-ip': '9.9.9.9', 'true-client-ip': '9.9.9.9' }; if (D1 === '--remote') spoof['cf-connecting-ip'] = '9.9.9.9';
+  const spoof = { 'x-forwarded-for': '9.9.9.9', 'x-real-ip': '9.9.9.9', 'true-client-ip': '9.9.9.9' };
   ok((await new Client().req('POST', '/api/login', { phone: rnd(), password: 'whatever-1' }, spoof)).status === 429, 'spoofed address headers do not reset the limit');
+  // Cloudflare itself refuses a client-sent cf-connecting-ip (403, error 1000); the local dev server passes it through, so this is live-only
+  if (D1 === '--remote') ok([403, 429].includes((await new Client().req('POST', '/api/login', { phone: rnd(), password: 'whatever-1' }, { 'cf-connecting-ip': '9.9.9.9' })).status), 'a client-sent cf-connecting-ip is refused');
   st = []; for (let i = 0; i < 6; i++) { const c = new Client(); const r = await c.post('/api/register', { first_name: 'הצפה', last_name: 'בדיקה', phone: rnd(), password: 'attack-pass-1', kind: 'seeker', seeker_type: 'gan', consent: true }); st.push(r.status); if (r.status === 200) temp.push({ c, password: 'attack-pass-1' }); }
   ok(st.filter((x) => x === 200).length === 1 && st.slice(1).every((x) => x === 429), 'registration: 5 attempts per hour per address (4 were used above)', st.join(','));
   const R = temp[temp.length - 1].c;
@@ -159,7 +165,7 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
 
   console.log('\n8. A single report does not hide a profile');
   // (A and R reported the temporary teacher / fixtures above; the count below uses the database to stay within the register limit)
-  const hid = JSON.parse(sql(`SELECT report_hidden FROM profiles WHERE user_id = ${tid}`))[0].results[0].report_hidden;
+  const hid = rows(`SELECT report_hidden FROM profiles WHERE user_id = ${tid}`)[0].report_hidden;
   ok(hid === 0, 'one report alone does not hide a profile');
 }
 
@@ -177,7 +183,7 @@ DELETE FROM profile_views WHERE teacher_id IN (SELECT id FROM users WHERE phone 
 DELETE FROM profiles WHERE user_id IN (SELECT id FROM users WHERE phone LIKE '0598%');
 DELETE FROM users WHERE phone LIKE '0598%';
 DELETE FROM stats_daily; DELETE FROM rate; DELETE FROM audit_log;`);
-  const left = JSON.parse(sql("SELECT (SELECT COUNT(*) FROM users WHERE kind != 'admin') AS users, (SELECT COUNT(*) FROM profiles) AS profiles, (SELECT COUNT(*) FROM reports) AS reports, (SELECT COUNT(*) FROM reveals) AS reveals"))[0].results[0];
+  const left = rows("SELECT (SELECT COUNT(*) FROM users WHERE kind != 'admin') AS users, (SELECT COUNT(*) FROM profiles) AS profiles, (SELECT COUNT(*) FROM reports) AS reports, (SELECT COUNT(*) FROM reveals) AS reveals")[0];
   console.log('left in the database (besides the admin):', JSON.stringify(left));
   return left;
 }

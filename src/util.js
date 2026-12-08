@@ -32,7 +32,7 @@ function safeEqual(a, b) {
 // ---- passwords: PBKDF2-SHA256, per-user random salt, server-side pepper (a Worker secret that never reaches the database)
 export const PBKDF2_ITER = 100000; // the maximum the Workers runtime allows
 async function pbkdf2(password, saltBytes, iter, pepper) {
-  const peppered = await hmac(pepper || 'dev-pepper', password);
+  const peppered = await hmac(needPepper(pepper), password);
   const key = await crypto.subtle.importKey('raw', enc.encode(peppered), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: iter }, key, 256));
 }
@@ -117,7 +117,7 @@ export async function readBody(request) {
 // ---- rate limiting: fixed windows stored in D1
 export async function clientKey(request, env) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
-  return (await hmac(env.PEPPER || 'dev-pepper', 'ip:' + ip)).slice(0, 20); // the address itself is never stored
+  return (await hmac(needPepper(env.PEPPER), 'ip:' + ip)).slice(0, 20); // the address itself is never stored
 }
 /** Count one hit; throws 429 when the window is over its limit. */
 export async function rate(env, key, limit, windowSec, message) {
@@ -168,3 +168,6 @@ export function notify(env, ctx, text) {
 export async function audit(env, action, targetId, detail = '') {
   await env.DB.prepare('INSERT INTO audit_log (at, action, target_id, detail) VALUES (?, ?, ?, ?)').bind(Date.now(), action, targetId ?? null, String(detail).slice(0, 200)).run();
 }
+
+/** The server secret must be configured; nothing falls back to a known value. */
+function needPepper(p) { if (!p || p.length < 16) throw new Error('PEPPER secret is not configured'); return p; }

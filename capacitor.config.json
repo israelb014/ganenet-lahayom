@@ -3,7 +3,7 @@
   "appName": "גננת להיום",
   "webDir": "app-shell",
   "server": {
-    "url": "https://ganenet-lahayom.workers.dev/app/",
+    "url": "https://ganenet-lahayom.israelb014.workers.dev/app/",
     "errorPath": "offline.html",
     "androidScheme": "https"
   },

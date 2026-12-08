@@ -13,7 +13,7 @@ not_found_handling = "404-page"
 [[d1_databases]]
 binding = "DB"
 database_name = "ganenet-lahayom"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "6847bd37-b365-4c8e-aee6-8f80f4099782"
 migrations_dir = "migrations"
 
 [triggers]
