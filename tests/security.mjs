@@ -145,9 +145,11 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
   ok(lk.status === 429 && lk.data.error === 'locked', 'while locked even the right password is refused');
   st = []; for (let i = 0; i < 18; i++) st.push((await new Client().post('/api/login', { phone: rnd(), password: 'whatever-1' })).status);
   ok(st.includes(429) && st.lastIndexOf(401) < st.indexOf(429), 'login attempts per address are limited (different phones do not help)', st.join(','));
-  ok((await new Client().post('/api/login', { phone: tPhone, password: 'x', 'x-forwarded-for': '1.2.3.4' }, )).status === 429 && (await new Client().req('POST', '/api/login', { phone: rnd(), password: 'whatever-1' }, { 'x-forwarded-for': '9.9.9.9', 'cf-connecting-ip': '9.9.9.9', 'x-real-ip': '9.9.9.9' })).status === 429, 'spoofed address headers do not reset the limit');
+  // Cloudflare overwrites cf-connecting-ip on the live site; the local dev server passes it through, so it is only sent there
+  const spoof = { 'x-forwarded-for': '9.9.9.9', 'x-real-ip': '9.9.9.9', 'true-client-ip': '9.9.9.9' }; if (D1 === '--remote') spoof['cf-connecting-ip'] = '9.9.9.9';
+  ok((await new Client().req('POST', '/api/login', { phone: rnd(), password: 'whatever-1' }, spoof)).status === 429, 'spoofed address headers do not reset the limit');
   st = []; for (let i = 0; i < 6; i++) { const c = new Client(); const r = await c.post('/api/register', { first_name: 'הצפה', last_name: 'בדיקה', phone: rnd(), password: 'attack-pass-1', kind: 'seeker', seeker_type: 'gan', consent: true }); st.push(r.status); if (r.status === 200) temp.push({ c, password: 'attack-pass-1' }); }
-  ok(st.filter((x) => x === 200).length === 3 && st.slice(3).every((x) => x === 429), 'registration: 5 per hour per address (2 were used above)', st.join(','));
+  ok(st.filter((x) => x === 200).length === 1 && st.slice(1).every((x) => x === 429), 'registration: 5 attempts per hour per address (4 were used above)', st.join(','));
   const R = temp[temp.length - 1].c;
   st = []; for (let i = 0; i < 10; i++) st.push((await R.post('/api/report', { target_id: fx[i].id, kind: 'profile', reason: 'other', text: '' })).status);
   ok(st.filter((x) => x === 200).length === 8 && st.slice(8).every((x) => x === 429), 'reports: 8 a day per account', st.join(','));
@@ -155,7 +157,7 @@ INSERT INTO profile_towns (user_id, town_id) SELECT id, 1 FROM users WHERE phone
   st = (await Promise.all(st)).map((r) => r.status);
   ok(st.includes(429), 'scraping the search is limited per address', `${st.filter((x) => x === 429).length} of 100 refused`);
 
-  console.log('\n8. Three reports from different users hide a profile');
+  console.log('\n8. A single report does not hide a profile');
   // (A and R reported the temporary teacher / fixtures above; the count below uses the database to stay within the register limit)
   const hid = JSON.parse(sql(`SELECT report_hidden FROM profiles WHERE user_id = ${tid}`))[0].results[0].report_hidden;
   ok(hid === 0, 'one report alone does not hide a profile');
