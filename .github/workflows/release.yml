@@ -93,7 +93,8 @@ jobs:
           if [ -n "$WANT" ]; then grep -qi "SHA-256 digest: $WANT" certs.txt || { echo "::error::APK is not signed with the expected key"; exit 1; }; fi
           $BT/aapt2 dump badging out/ganenet-lahayom.apk | grep -E "^package:|uses-permission" | tee badging.txt
           grep -q "versionName='${TAG#v}'" badging.txt
-          test "$(grep -c uses-permission badging.txt)" = "1"
+          # the only real permission is INTERNET; the other line is the internal one androidx adds for the app itself
+          test "$(grep uses-permission badging.txt | grep -vc DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)" = "1"
       - uses: actions/upload-artifact@v4
         with:
           name: android
