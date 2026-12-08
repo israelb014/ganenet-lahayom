@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>גננת להיום</title>
+<style>
+  :root { --bg:#FBF6EF; --card:#fff; --ink:#1F2A44; --ink2:#5A5F6E; --primary:#D9603B; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141922; --card:#1E2531; --ink:#F3EEE6; --ink2:#BCC1CD; --primary:#E0704C; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, "Segoe UI", Roboto, "Noto Sans Hebrew", Arial, sans-serif; background: var(--bg); color: var(--ink); display: grid; place-items: center; padding: 24px; }
+  .card { width: min(420px, 100%); background: var(--card); border-radius: 20px; padding: 32px 24px; text-align: center; box-shadow: 0 6px 24px rgba(74,52,30,.1); }
+  h1 { font-size: 28px; font-weight: 800; margin: 14px 0 8px; }
+  p { color: var(--ink2); margin: 0 0 22px; line-height: 1.5; font-size: 18px; }
+  button { font: inherit; font-size: 19px; font-weight: 800; width: 100%; min-height: 58px; border: 0; border-radius: 16px; background: var(--primary); color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <svg width="120" height="34" viewBox="0 0 120 34" aria-hidden="true"><g fill="#2FA36B"><circle cx="109" cy="17" r="6"/><circle cx="93" cy="17" r="6"/><circle cx="61" cy="17" r="6"/><circle cx="45" cy="17" r="6"/><circle cx="29" cy="17" r="6"/></g><circle cx="77" cy="17" r="6" fill="#D9603B"/><circle cx="13" cy="17" r="5" fill="none" stroke="#B9BDC7" stroke-width="2"/></svg>
+    <h1>אין חיבור לרשת</h1>
+    <p>הלוח צריך אינטרנט כדי להציג מי פנויה. בדקו את החיבור ונסו שוב.</p>
+    <button id="retry" type="button">ניסיון נוסף</button>
+  </main>
+  <script>document.getElementById('retry').onclick = function () { if (window.glRetry) window.glRetry(); else if (location.protocol === "file:" && history.length > 1) history.back(); else location.reload(); };</script>
+</body>
+</html>

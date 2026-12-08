@@ -1,0 +1,56 @@
+apply plugin: 'com.android.application'
+import groovy.json.JsonSlurper
+
+def pkg = new JsonSlurper().parse(file('../../package.json'))
+def appVersion = (System.getenv('APP_VERSION') ?: pkg.version).replaceFirst('^v', '')
+def vParts = appVersion.tokenize('.').collect { it.replaceAll('[^0-9]', '').toInteger() }
+def appVersionCode = vParts[0] * 10000 + vParts[1] * 100 + vParts[2]
+
+android {
+    namespace = "com.ibfix.ganenet"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.ibfix.ganenet"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName appVersion
+        aaptOptions {
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('GL_KEYSTORE')) {
+                storeFile file(System.getenv('GL_KEYSTORE'))
+                storePassword System.getenv('GL_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('GL_KEY_ALIAS')
+                keyPassword System.getenv('GL_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('GL_KEYSTORE')) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

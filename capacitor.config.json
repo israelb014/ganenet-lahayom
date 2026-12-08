@@ -1,0 +1,15 @@
+{
+  "appId": "com.ibfix.ganenet",
+  "appName": "גננת להיום",
+  "webDir": "app-shell",
+  "server": {
+    "url": "https://ganenet-lahayom.workers.dev/app/",
+    "errorPath": "offline.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#FBF6EF",
+    "allowMixedContent": false,
+    "appendUserAgent": "GananetApp/1.0.0"
+  }
+}

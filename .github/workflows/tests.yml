@@ -1,0 +1,56 @@
+name: Tests
+
+# Unit tests (matching rules, Israel dates, shells), API tests and browser tests (390x844 + 1440x900) against a local Worker + local D1.
+# No secrets are needed. On main this runs as the first job of deploy.yml, on release tags as the first job of release.yml.
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Shell configs are in sync with config/site.json
+        run: |
+          node scripts/shell-config.mjs
+          git diff --exit-code -- capacitor.config.json app-shell/index.html desktop/site.json
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Local database + local admin
+        run: npm run test:setup
+      - name: Start the local Worker
+        run: |
+          npx wrangler dev --port 8787 --var RATE_OFF:1 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8787/api/boot > /dev/null && exit 0; sleep 2; done
+          cat wrangler.log; exit 1
+      - name: API tests
+        run: npm run test:api
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: |
+            test-results
+            wrangler.log
+          retention-days: 7

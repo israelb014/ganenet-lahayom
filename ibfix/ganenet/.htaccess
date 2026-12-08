@@ -1,0 +1,5 @@
+# Everything under /ganenet goes to index.php. Nothing outside this folder is touched.
+RewriteEngine On
+RewriteBase /ganenet/
+RewriteRule ^index\.php$ - [L]
+RewriteRule . index.php [L]

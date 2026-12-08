@@ -1,0 +1,33 @@
+{
+  "name": "ganenet-lahayom",
+  "version": "1.0.0",
+  "description": "גננת להיום – לוח זמינות ציבורי",
+  "main": "index.js",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:api && npm run test:e2e",
+    "test:unit": "node --test tests/unit/",
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test:api": "node --test tests/api.test.mjs",
+    "dev:test": "wrangler dev --port 8787 --var RATE_OFF:1",
+    "test:setup": "node scripts/test-setup.mjs",
+    "test:e2e": "playwright test",
+    "deploy:live": "wrangler d1 migrations apply ganenet-lahayom --remote && wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@fontsource-variable/heebo": "^5.3.1",
+    "@playwright/test": "^1.65.1",
+    "wrangler": "^3.114.17"
+  },
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3"
+  }
+}

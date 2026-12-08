@@ -1,0 +1,14 @@
+.tmp/
+node_modules/
+.wrangler/
+.dev.vars
+dist/
+test-results/
+*.jks
+*.keystore
+.env*
+android/app/build/
+android/build/
+android/.gradle/
+desktop/dist/
+desktop/node_modules/
